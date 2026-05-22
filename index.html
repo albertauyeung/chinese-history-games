@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>戰國七雄爭霸</title>
+<style>
+  :root {
+    --bg: #1a1410;
+    --panel: #2a211a;
+    --panel-light: #36291f;
+    --gold: #d4af37;
+    --gold-soft: #e8d5a0;
+    --ink: #f3e9d2;
+    --red: #b03a2e;
+    --green: #4a7c59;
+    --border: #5c4a33;
+    --qin: #c0392b;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Noto Serif TC", "PingFang TC", "Microsoft JhengHei", "KaiTi", serif;
+    min-height: 100%;
+  }
+  body {
+    background-image:
+      radial-gradient(circle at 20% 10%, rgba(212,175,55,0.05), transparent 40%),
+      radial-gradient(circle at 80% 90%, rgba(176,58,46,0.06), transparent 40%);
+    padding: 16px;
+  }
+  .wrap {
+    max-width: 880px;
+    margin: 0 auto;
+  }
+  header {
+    text-align: center;
+    padding: 18px 0 10px;
+    border-bottom: 2px solid var(--border);
+    margin-bottom: 18px;
+  }
+  header h1 {
+    font-size: 2.4rem;
+    letter-spacing: 0.3em;
+    color: var(--gold);
+    text-shadow: 0 2px 8px rgba(0,0,0,0.6);
+  }
+  header p {
+    margin-top: 8px;
+    color: var(--gold-soft);
+    letter-spacing: 0.15em;
+    font-size: 0.95rem;
+    opacity: 0.85;
+  }
+
+  /* ===== screens ===== */
+  .screen { display: none; }
+  .screen.active { display: block; animation: fade 0.4s ease; }
+  @keyframes fade { from { opacity: 0; transform: translateY(8px);} to { opacity:1; transform: none;} }
+
+  /* ===== state selection ===== */
+  .intro-text {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px 22px;
+    margin-bottom: 18px;
+    line-height: 1.9;
+    color: var(--gold-soft);
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 12px;
+  }
+  .state-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    cursor: pointer;
+    transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s;
+    text-align: center;
+  }
+  .state-card:hover {
+    transform: translateY(-3px);
+    border-color: var(--gold);
+    box-shadow: 0 6px 18px rgba(0,0,0,0.4);
+  }
+  .state-card .name {
+    font-size: 2rem;
+    color: var(--gold);
+    font-weight: bold;
+  }
+  .state-card.qin .name { color: var(--qin); }
+  .state-card .general {
+    margin-top: 4px;
+    color: var(--gold-soft);
+    font-size: 0.9rem;
+  }
+  .state-card .stats {
+    margin-top: 10px;
+    font-size: 0.82rem;
+    line-height: 1.7;
+    color: var(--ink);
+    opacity: 0.9;
+    text-align: left;
+  }
+  .badge {
+    display: inline-block;
+    font-size: 0.7rem;
+    background: var(--qin);
+    color: #fff;
+    padding: 2px 8px;
+    border-radius: 10px;
+    margin-top: 6px;
+    letter-spacing: 0.1em;
+  }
+
+  /* ===== game screen ===== */
+  .topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 16px;
+    margin-bottom: 14px;
+  }
+  .topbar .year { font-size: 1.3rem; color: var(--gold); letter-spacing: 0.1em; }
+  .topbar .me { color: var(--gold-soft); }
+  .layout {
+    display: grid;
+    grid-template-columns: 1fr 320px;
+    gap: 14px;
+  }
+  @media (max-width: 720px) {
+    .layout { grid-template-columns: 1fr; }
+  }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+  }
+  .panel h2 {
+    font-size: 1.05rem;
+    color: var(--gold);
+    letter-spacing: 0.15em;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 8px;
+    margin-bottom: 12px;
+  }
+  /* log */
+  #log {
+    height: 300px;
+    overflow-y: auto;
+    line-height: 1.8;
+    font-size: 0.95rem;
+    padding-right: 6px;
+  }
+  #log .entry { margin-bottom: 6px; opacity: 0; animation: slideIn 0.3s forwards; }
+  @keyframes slideIn { to { opacity: 1; } }
+  #log .win { color: #7ed99a; }
+  #log .lose { color: #e08a7d; }
+  #log .info { color: var(--gold-soft); }
+  #log .world { color: #9aa7c7; font-size: 0.88rem; }
+  #log .qin { color: #e8786a; font-weight: bold; }
+
+  /* state list */
+  .state-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 10px;
+    border-radius: 8px;
+    margin-bottom: 6px;
+    background: var(--panel-light);
+    border: 1px solid transparent;
+    font-size: 0.9rem;
+  }
+  .state-row.me { border-color: var(--gold); }
+  .state-row.qin-row { border-color: var(--qin); }
+  .state-row .sname { font-size: 1.1rem; font-weight: bold; }
+  .state-row .bars { flex: 1; margin: 0 12px; }
+  .bar {
+    height: 6px; background: #1c1610; border-radius: 4px; margin: 3px 0; overflow: hidden;
+  }
+  .bar > i { display: block; height: 100%; border-radius: 4px; }
+  .bar.mil > i { background: linear-gradient(90deg,#b03a2e,#e07a4f); }
+  .bar.eco > i { background: linear-gradient(90deg,#4a7c59,#7ed99a); }
+  .tag { font-size: 0.68rem; color: var(--gold-soft); }
+
+  /* actions */
+  .actions { display: grid; gap: 8px; margin-top: 12px; }
+  button.act {
+    background: var(--panel-light);
+    color: var(--ink);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+    font-size: 1rem;
+    cursor: pointer;
+    font-family: inherit;
+    letter-spacing: 0.1em;
+    transition: background 0.15s, border-color 0.15s;
+    text-align: left;
+  }
+  button.act:hover:not(:disabled) { background: var(--border); border-color: var(--gold); }
+  button.act:disabled { opacity: 0.4; cursor: not-allowed; }
+  button.act .desc { display:block; font-size: 0.75rem; opacity: 0.7; margin-top: 3px; letter-spacing: 0; }
+
+  /* target chooser */
+  .targets { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .targets button {
+    background: var(--panel-light); color: var(--ink); border: 1px solid var(--border);
+    border-radius: 8px; padding: 8px 14px; cursor: pointer; font-family: inherit; font-size: 1rem;
+  }
+  .targets button:hover { border-color: var(--qin); background: var(--border); }
+  .targets button.cancel { border-color: var(--border); opacity: 0.7; }
+
+  /* end screen */
+  .ending {
+    text-align: center;
+    padding: 40px 20px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+  }
+  .ending h2 { font-size: 2rem; color: var(--gold); margin-bottom: 16px; letter-spacing: 0.15em; }
+  .ending p { line-height: 2; color: var(--gold-soft); max-width: 560px; margin: 0 auto 12px; }
+  .ending.win h2 { color: #7ed99a; }
+  .ending.lose h2 { color: #e08a7d; }
+
+  .btn-primary {
+    background: var(--qin); color: #fff; border: none; border-radius: 8px;
+    padding: 12px 28px; font-size: 1.05rem; cursor: pointer; font-family: inherit;
+    letter-spacing: 0.15em; margin-top: 18px;
+  }
+  .btn-primary:hover { background: #d4493a; }
+
+  footer { text-align: center; margin-top: 24px; font-size: 0.8rem; opacity: 0.5; letter-spacing: 0.1em; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>戰國七雄爭霸</h1>
+    <p>秦‧楚‧齊‧燕‧趙‧魏‧韓 — 問鼎天下，誰主沉浮</p>
+  </header>
+
+  <!-- ===== 選國畫面 ===== -->
+  <section id="screen-select" class="screen active">
+    <div class="intro-text">
+      戰國末年，七雄並立，連年征戰。其中<strong style="color:var(--qin)">秦國</strong>居關中之地，
+      行商鞅之法，國富兵強，更有戰神<strong style="color:var(--qin)">白起</strong>統領虎狼之師，
+      實為天下最強。<br>
+      請選擇你的國家，運籌帷幄，征伐四方，以圖<strong style="color:var(--gold)">一統天下</strong>之大業！
+    </div>
+    <div class="grid" id="state-grid"></div>
+  </section>
+
+  <!-- ===== 遊戲畫面 ===== -->
+  <section id="screen-game" class="screen">
+    <div class="topbar">
+      <span class="year" id="year-label">第 1 年</span>
+      <span class="me" id="me-label"></span>
+      <span id="count-label"></span>
+    </div>
+    <div class="layout">
+      <div>
+        <div class="panel">
+          <h2>戰報實錄</h2>
+          <div id="log"></div>
+        </div>
+        <div class="panel" style="margin-top:14px;">
+          <h2>君主決策</h2>
+          <div class="actions" id="actions">
+            <button class="act" data-act="war">出兵征伐<span class="desc">攻打他國，勝則拓土強兵</span></button>
+            <button class="act" data-act="develop">內政發展<span class="desc">修明內政，提升軍力與經濟</span></button>
+            <button class="act" data-act="ally">合縱連橫<span class="desc">締結盟約，隨機獲得實力加成</span></button>
+            <button class="act" data-act="quit">退位讓賢<span class="desc">結束本局遊戲</span></button>
+          </div>
+          <div id="target-area"></div>
+        </div>
+      </div>
+      <div class="panel">
+        <h2>天下局勢</h2>
+        <div id="state-list"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 結局畫面 ===== -->
+  <section id="screen-end" class="screen">
+    <div class="ending" id="ending-box">
+      <h2 id="ending-title"></h2>
+      <p id="ending-text"></p>
+      <button class="btn-primary" onclick="location.reload()">重新開始</button>
+    </div>
+  </section>
+</div>
+
+<footer>戰國七雄爭霸 · 歷史策略小遊戲</footer>
+
+<script>
+// ===== 七雄初始資料 =====
+const INITIAL = {
+  "秦": { 軍力: 92, 經濟: 85, 領土: 72, 將領: "白起", 地形: "關中", 描述: "虎狼之師，銳不可當" },
+  "楚": { 軍力: 75, 經濟: 70, 領土: 90, 將領: "項燕", 地形: "江東", 描述: "地廣物豐，幅員遼闊" },
+  "齊": { 軍力: 65, 經濟: 88, 領土: 65, 將領: "田單", 地形: "東海", 描述: "魚鹽之利，富甲一方" },
+  "燕": { 軍力: 60, 經濟: 60, 領土: 75, 將領: "樂毅", 地形: "北地", 描述: "苦寒之地，民風剽悍" },
+  "趙": { 軍力: 80, 經濟: 65, 領土: 60, 將領: "李牧", 地形: "平原", 描述: "胡服騎射，騎兵精銳" },
+  "魏": { 軍力: 70, 經濟: 75, 領土: 55, 將領: "信陵君", 地形: "河內", 描述: "四戰之地，魏武卒勇" },
+  "韓": { 軍力: 55, 經濟: 70, 領土: 45, 將領: "張良", 地形: "山地", 描述: "勁弩利劍，技巧之國" }
+};
+
+let states = {};
+let player = null;
+let turn = 1;
+
+const $ = (id) => document.getElementById(id);
+const rnd = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
+
+// ===== 初始化選國畫面 =====
+function buildSelect() {
+  const grid = $("state-grid");
+  grid.innerHTML = "";
+  for (const [name, d] of Object.entries(INITIAL)) {
+    const card = document.createElement("div");
+    card.className = "state-card" + (name === "秦" ? " qin" : "");
+    card.innerHTML = `
+      <div class="name">${name}</div>
+      <div class="general">主將：${d.將領}</div>
+      <div class="stats">
+        軍力：${d.軍力}　經濟：${d.經濟}<br>
+        領土：${d.領土}　地形：${d.地形}<br>
+        ${d.描述}
+      </div>
+      ${name === "秦" ? '<div class="badge">天下最強</div>' : ''}
+    `;
+    card.onclick = () => startGame(name);
+    grid.appendChild(card);
+  }
+}
+
+// ===== 開始遊戲 =====
+function startGame(name) {
+  states = {};
+  for (const [k, v] of Object.entries(INITIAL)) states[k] = { ...v };
+  player = name;
+  turn = 1;
+  $("screen-select").classList.remove("active");
+  $("screen-end").classList.remove("active");
+  $("screen-game").classList.add("active");
+  $("log").innerHTML = "";
+  log(`你成為 <b>${player}</b> 之主，${states[player].將領} 為你效命！`, "info");
+  log(`目標：掃平六合，一統天下！`, "info");
+  if (player === "秦") {
+    log("秦軍虎狼之師，銳不可當，此乃天賜霸業！", "qin");
+  } else {
+    log("⚠ 西方秦國國富兵強，白起用兵如神，當謹慎圖之！", "qin");
+  }
+  render();
+}
+
+// ===== 日誌 =====
+function log(html, cls = "") {
+  const div = document.createElement("div");
+  div.className = "entry " + cls;
+  div.innerHTML = html;
+  const box = $("log");
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+}
+
+// ===== 渲染局勢 =====
+function render() {
+  $("year-label").textContent = "第 " + turn + " 年";
+  $("me-label").textContent = `你的國家：${player}（軍力 ${states[player] ? states[player].軍力 : 0}）`;
+  $("count-label").textContent = "存國：" + Object.keys(states).length;
+
+  const list = $("state-list");
+  list.innerHTML = "";
+  const sorted = Object.entries(states).sort((a, b) => b[1].軍力 - a[1].軍力);
+  for (const [name, d] of sorted) {
+    const row = document.createElement("div");
+    row.className = "state-row" + (name === player ? " me" : "") + (name === "秦" && name !== player ? " qin-row" : "");
+    row.innerHTML = `
+      <div>
+        <div class="sname" style="${name === '秦' ? 'color:var(--qin)' : ''}">${name}</div>
+        <div class="tag">${d.將領}${name === player ? '（你）' : ''}</div>
+      </div>
+      <div class="bars">
+        <div class="bar mil"><i style="width:${Math.min(100, d.軍力)}%"></i></div>
+        <div class="bar eco"><i style="width:${Math.min(100, d.經濟)}%"></i></div>
+        <div class="tag">軍 ${d.軍力} · 經 ${d.經濟}</div>
+      </div>
+    `;
+    list.appendChild(row);
+  }
+}
+
+// ===== 行動綁定 =====
+$("actions").addEventListener("click", (e) => {
+  const btn = e.target.closest("button.act");
+  if (!btn) return;
+  const act = btn.dataset.act;
+  if (act === "war") chooseTarget();
+  else if (act === "develop") { develop(); endTurn(); }
+  else if (act === "ally") { ally(); endTurn(); }
+  else if (act === "quit") gameOver(false, "你選擇退位讓賢，霸業未竟。");
+});
+
+function setActionsEnabled(on) {
+  document.querySelectorAll("#actions button.act").forEach(b => b.disabled = !on);
+}
+
+// ===== 出兵：選目標 =====
+function chooseTarget() {
+  const area = $("target-area");
+  const targets = Object.keys(states).filter(s => s !== player);
+  if (targets.length === 0) return;
+  let html = '<div class="targets">';
+  for (const t of targets) {
+    html += `<button data-t="${t}">${t}（軍 ${states[t].軍力}）</button>`;
+  }
+  html += '<button class="cancel" data-t="">取消</button></div>';
+  area.innerHTML = html;
+  area.querySelectorAll("button").forEach(b => {
+    b.onclick = () => {
+      const t = b.dataset.t;
+      area.innerHTML = "";
+      if (t) { battle(player, t); endTurn(); }
+    };
+  });
+}
+
+// ===== 戰鬥 =====
+function qinBonus(name) {
+  // 秦國軍力強盛，作戰時額外加成，凸顯虎狼之師
+  return name === "秦" ? rnd(8, 18) : 0;
+}
+
+function battle(attacker, target) {
+  const a = states[attacker], d = states[target];
+  if (!a || !d) return false;
+  const aPower = a.軍力 + rnd(-10, 15) + qinBonus(attacker);
+  const dPower = d.軍力 + rnd(-10, 15) + qinBonus(target);
+
+  log(`⚔️ <b>${attacker}</b> 出兵攻打 <b>${target}</b>！（${attacker} 戰力 ${aPower} ｜ ${target} 戰力 ${dPower}）`, "");
+
+  if (aPower > dPower + 10) {
+    log(`🎉 ${attacker} 大勝！${target} 國滅，其地盡歸 ${attacker}！`, "win");
+    a.軍力 = Math.min(99, a.軍力 + 8);
+    a.經濟 = Math.min(99, a.經濟 + 5);
+    a.領土 += d.領土;
+    delete states[target];
+    return true;
+  } else if (aPower > dPower) {
+    log(`${attacker} 苦戰小勝，${target} 元氣大傷！`, "win");
+    d.軍力 = Math.max(28, d.軍力 - 15);
+    a.軍力 = Math.min(96, a.軍力 + 4);
+    return true;
+  } else {
+    log(`😢 ${attacker} 戰敗，損失慘重……`, "lose");
+    a.軍力 = Math.max(28, a.軍力 - 18);
+    return false;
+  }
+}
+
+// ===== 內政 =====
+function develop() {
+  states[player].軍力 = Math.min(96, states[player].軍力 + 10);
+  states[player].經濟 = Math.min(99, states[player].經濟 + 8);
+  log("內政修明，倉廩充實，國力大漲！（軍力 +10，經濟 +8）", "info");
+}
+
+// ===== 合縱連橫 =====
+function ally() {
+  const bonus = rnd(5, 15);
+  states[player].軍力 = Math.min(99, states[player].軍力 + bonus);
+  log(`合縱連橫成功，盟友相助，獲得 +${bonus} 軍力加成！`, "info");
+}
+
+// ===== 結束回合：AI 行動 =====
+function endTurn() {
+  setActionsEnabled(false);
+
+  if (Object.keys(states).length <= 1) { render(); checkEnd(); setActionsEnabled(true); return; }
+
+  // AI 各國行動：秦國最為強勢主動
+  const aiNames = Object.keys(states).filter(s => s !== player);
+  for (const s of aiNames) {
+    if (!states[s]) continue;
+    // 秦國積極擴張（80% 出手），其餘約 45%
+    const aggression = s === "秦" ? 0.8 : 0.45;
+    if (Math.random() < aggression) {
+      const targets = Object.keys(states).filter(t => t !== s);
+      if (targets.length === 0) continue;
+      // 偏好攻打較弱者
+      targets.sort((a, b) => states[a].軍力 - states[b].軍力);
+      const target = Math.random() < 0.6 ? targets[0] : targets[rnd(0, targets.length - 1)];
+      if (!states[target]) continue;
+      const aP = states[s].軍力 + rnd(-5, 12) + qinBonus(s);
+      const dP = states[target].軍力 + rnd(-5, 10) + qinBonus(target);
+      if (aP > dP + 8) {
+        const cls = s === "秦" ? "qin" : "world";
+        if (target === player) {
+          // 玩家被攻破由 checkEnd 處理
+          log(`【天下動態】${s} 大舉攻入 <b>${player}</b>！`, cls);
+          states[s].軍力 = Math.min(99, states[s].軍力 + 6);
+          states[s].領土 += states[player].領土;
+          delete states[player];
+        } else {
+          log(`【天下動態】${s} 攻滅 ${target}，盡併其地。`, cls);
+          states[s].軍力 = Math.min(99, states[s].軍力 + 6);
+          states[s].領土 += states[target].領土;
+          delete states[target];
+        }
+      } else if (aP > dP && states[target]) {
+        states[target].軍力 = Math.max(28, states[target].軍力 - 12);
+      }
+    }
+  }
+
+  turn++;
+  render();
+  checkEnd();
+  setActionsEnabled(true);
+}
+
+// ===== 勝負判定 =====
+function checkEnd() {
+  if (!states[player]) {
+    gameOver(false, `你的國家已被攻滅，霸業就此終結。`);
+    return;
+  }
+  const remaining = Object.keys(states);
+  if (remaining.length === 1 && remaining[0] === player) {
+    gameOver(true, `你以 ${player} 掃平六合，車同軌、書同文，開創一統天下之偉業！`);
+  }
+}
+
+// ===== 結局 =====
+function gameOver(win, text) {
+  $("screen-game").classList.remove("active");
+  $("screen-end").classList.add("active");
+  const box = $("ending-box");
+  box.className = "ending " + (win ? "win" : "lose");
+  $("ending-title").textContent = win ? "🎊 一統天下！" : "💀 霸業未竟";
+  let extra = text;
+  if (win && player === "秦") {
+    extra += " 秦王掃六合，虎視何雄哉！自此書同文、車同軌，天下歸一。";
+  } else if (!win && states["秦"]) {
+    extra += " 而西方秦國日益強盛，終成統一天下之勢——此乃大勢所趨。";
+  }
+  $("ending-text").textContent = extra;
+}
+
+// init
+buildSelect();
+</script>
+</body>
+</html>
